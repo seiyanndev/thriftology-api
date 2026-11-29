@@ -2,7 +2,7 @@
 
 REST API for [Thriftology](https://thriftology.vercel.app), a camera-first workspace for thrift resellers. Laravel 13 on Supabase: Supabase Auth signs users in, and this API verifies their tokens and owns the data.
 
-**Status:** milestone 2 of 5. Sign-in, profiles, items and dashboard stats are in place; photos come next.
+**Status:** milestone 3 of 5. Sign-in, profiles, items, photos and dashboard stats are in place; the frontend switches over to the API next.
 
 ## Endpoints
 
@@ -18,9 +18,14 @@ All `/api/v1` routes need `Authorization: Bearer <Supabase access token>` and ar
 | GET | `/api/v1/items/{id}` | One item |
 | PATCH | `/api/v1/items/{id}` | Change any fields. Marking an item `sold` records the sale date and, unless `sold_price_cents` is sent, sells it at the asking price; moving it back clears the sale |
 | DELETE | `/api/v1/items/{id}` | Delete an item (204, soft delete) |
+| POST | `/api/v1/items/{id}/photos/upload-url` | Step 1 of adding a photo. Send `content_type` (`image/jpeg`, `image/png` or `image/webp`); returns a `path` and a one-time `upload_url` (valid 2 hours) to `PUT` the file to |
+| POST | `/api/v1/items/{id}/photos` | Step 2: record the uploaded photo (201). Send the `path` from step 1, plus optional `width` and `height` |
+| DELETE | `/api/v1/items/{id}/photos/{photoId}` | Delete a photo and its file (204) |
 | GET | `/api/v1/stats/summary` | Inventory value and items in stock (unsold items), average margin, and this month's sales. `timezone` (e.g. `Asia/Manila`) sets when the month starts; default UTC |
 
 Another user's item, a deleted item and an id that isn't a UUID all answer 404.
+
+Items come back with a `photos` list in display order (up to 4 per item). Each photo's `url` is a viewing link that expires after an hour, so fetch items again rather than storing the links; `url` is `null` if storage couldn't be reached.
 
 ## Run locally
 
@@ -35,6 +40,8 @@ php artisan serve
 ```
 
 Set `SUPABASE_URL` in `.env` to your project's URL (Supabase dashboard, Project Settings > API). The project must use asymmetric JWT signing keys, which is the default for new projects; tokens are checked against `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`.
+
+For photos, create a **private** Storage bucket named `item-photos` (5 MB file limit; allowed types `image/jpeg`, `image/png`, `image/webp`) and set `SUPABASE_SECRET_KEY` to a secret key from Project Settings > API Keys. That key bypasses all access rules: keep it server-side and out of git.
 
 To use the Supabase database instead of local SQLite, set `DB_CONNECTION=pgsql` and `DB_URL` to the **Session pooler** connection string (port 5432). The transaction pooler (port 6543) doesn't support the prepared statements PDO uses.
 

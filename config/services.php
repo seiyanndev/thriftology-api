@@ -33,6 +33,9 @@ return [
         'url' => env('SUPABASE_URL'),
         'audience' => env('SUPABASE_JWT_AUDIENCE', 'authenticated'),
         'jwks_cache_seconds' => (int) env('SUPABASE_JWKS_CACHE_SECONDS', 600),
+        // Server-only key for Storage. Never expose it to a browser or commit it.
+        'secret_key' => env('SUPABASE_SECRET_KEY'),
+        'storage_bucket' => env('SUPABASE_STORAGE_BUCKET', 'item-photos'),
     ],
 
     'slack' => [

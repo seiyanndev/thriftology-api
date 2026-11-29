@@ -4,14 +4,17 @@ namespace Tests\Feature;
 
 use App\ItemStatus;
 use App\Models\Item;
+use App\Models\ItemPhoto;
 use App\Models\Profile;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\FakesSupabaseStorage;
 use Tests\TestCase;
 
 class ItemControllerTest extends TestCase
 {
-    use LazilyRefreshDatabase;
+    use FakesSupabaseStorage, LazilyRefreshDatabase;
 
     private const VALID_ITEM = [
         'brand' => 'Patagonia',
@@ -196,6 +199,37 @@ class ItemControllerTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.id', $item->id)
             ->assertJsonPath('data.name', $item->name);
+    }
+
+    public function test_shows_an_items_photos_in_order_with_viewing_links(): void
+    {
+        $this->useFakeStorage();
+        Http::fake($this->signingEndpoint());
+        $item = Item::factory()->create();
+        $second = ItemPhoto::factory()->for($item)->create(['position' => 1]);
+        $first = ItemPhoto::factory()->for($item)->create(['position' => 0]);
+
+        $this->actingAs($item->owner, 'supabase')
+            ->getJson("/api/v1/items/{$item->id}")
+            ->assertOk()
+            ->assertJsonPath('data.photos.*.id', [$first->id, $second->id])
+            ->assertJsonPath('data.photos.0.url', $this->viewUrl($first->storage_path));
+
+        // Both links come from one storage request.
+        Http::assertSentCount(1);
+    }
+
+    public function test_still_lists_items_when_storage_is_down_with_no_photo_links(): void
+    {
+        $this->useFakeStorage();
+        Http::fake([self::STORAGE_URL.'/object/sign/item-photos' => Http::response('Bad gateway', 502)]);
+        $photo = ItemPhoto::factory()->create();
+
+        $this->actingAs($photo->item->owner, 'supabase')
+            ->getJson('/api/v1/items')
+            ->assertOk()
+            ->assertJsonPath('data.0.photos.0.id', $photo->id)
+            ->assertJsonPath('data.0.photos.0.url', null);
     }
 
     public function test_returns_404_for_an_id_that_is_not_a_uuid(): void
