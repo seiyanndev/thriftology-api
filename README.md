@@ -2,17 +2,25 @@
 
 REST API for [Thriftology](https://thriftology.vercel.app), a camera-first workspace for thrift resellers. Laravel 13 on Supabase: Supabase Auth signs users in, and this API verifies their tokens and owns the data.
 
-**Status:** milestone 1 of 5. Token verification and the user's profile (`/api/v1/me`) are in place; items, photos and stats come next.
+**Status:** milestone 2 of 5. Sign-in, profiles, items and dashboard stats are in place; photos come next.
 
 ## Endpoints
 
-All `/api/v1` routes need `Authorization: Bearer <Supabase access token>` and are limited to 60 requests a minute per user.
+All `/api/v1` routes need `Authorization: Bearer <Supabase access token>` and are limited to 60 requests a minute per user. Prices are whole centavos (`485000` = ₱4,850).
 
 | Method | Path | What it does |
 | --- | --- | --- |
 | GET | `/up` | Health check |
 | GET | `/api/v1/me` | The signed-in user's profile; created on first call |
 | PATCH | `/api/v1/me` | Update `display_name` (max 80 characters) or `currency` (three-letter code) |
+| GET | `/api/v1/items` | List items. Query: `status` (`draft`, `listed`, `sold`), `category`, `q` (search), `sort` (`newest`, `profit`, `price-high`, `price-low`), `per_page` (1–100, default 24), `page` |
+| POST | `/api/v1/items` | Add an item (201). Required: `brand`, `name`, `category`, `bought_price_cents`, `asking_price_cents`. New items are drafts unless `status` is sent |
+| GET | `/api/v1/items/{id}` | One item |
+| PATCH | `/api/v1/items/{id}` | Change any fields. Marking an item `sold` records the sale date and, unless `sold_price_cents` is sent, sells it at the asking price; moving it back clears the sale |
+| DELETE | `/api/v1/items/{id}` | Delete an item (204, soft delete) |
+| GET | `/api/v1/stats/summary` | Inventory value and items in stock (unsold items), average margin, and this month's sales. `timezone` (e.g. `Asia/Manila`) sets when the month starts; default UTC |
+
+Another user's item, a deleted item and an id that isn't a UUID all answer 404.
 
 ## Run locally
 
